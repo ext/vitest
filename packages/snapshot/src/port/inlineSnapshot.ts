@@ -13,6 +13,7 @@ export interface InlineSnapshot {
   file: string
   line: number
   column: number
+  matcherName?: string
 }
 
 export async function saveInlineSnapshots(
@@ -29,7 +30,7 @@ export async function saveInlineSnapshots(
 
       for (const snap of snaps) {
         const index = positionToOffset(code, snap.line, snap.column)
-        replaceInlineSnap(code, s, index, snap.snapshot)
+        replaceInlineSnap(code, s, index, snap.snapshot, snap.matcherName)
       }
 
       const transformed = s.toString()
@@ -121,7 +122,17 @@ const toMatchInlineName = 'toMatchInlineSnapshot'
 const toThrowErrorMatchingInlineName = 'toThrowErrorMatchingInlineSnapshot'
 
 // on webkit, the line number is at the end of the method, not at the start
-function getCodeStartingAtIndex(code: string, index: number) {
+function getCodeStartingAtIndex(code: string, index: number, matcherName?: string) {
+  if (matcherName) {
+    const indexMethod = index - matcherName.length
+    if (code.slice(indexMethod, index) === matcherName) {
+      return {
+        code: code.slice(indexMethod),
+        index: indexMethod,
+      }
+    }
+  }
+
   const indexInline = index - toMatchInlineName.length
   if (code.slice(indexInline, index) === toMatchInlineName) {
     return {
@@ -142,21 +153,19 @@ function getCodeStartingAtIndex(code: string, index: number) {
   }
 }
 
-const startRegex
-  = /(?:toMatchInlineSnapshot|toThrowErrorMatchingInlineSnapshot)\s*\(\s*(?:\/\*[\s\S]*\*\/\s*|\/\/.*(?:[\n\r\u2028\u2029]\s*|[\t\v\f \xA0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF]))*[\w$]*(['"`)])/
 export function replaceInlineSnap(
   code: string,
   s: MagicString,
   currentIndex: number,
   newSnap: string,
+  matcherName?: string,
 ): boolean {
-  const { code: codeStartingAtIndex, index } = getCodeStartingAtIndex(code, currentIndex)
+  const { code: codeStartingAtIndex, index } = getCodeStartingAtIndex(code, currentIndex, matcherName)
 
+  const matcherRegex = matcherName ?? ['toMatchInlineSnapshot', 'toThrowErrorMatchingInlineSnapshot'].join('|')
+  const startRegex = new RegExp(`(?:${matcherRegex})\\s*\\(\\s*(?:/\\*[\\s\\S]*\\*/\\s*|//.*(?:[\\n\\r\\u2028\\u2029]\\s*|[\\t\\v\\f \\xA0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF]))*[\\w$]*(['"\`)])`)
   const startMatch = startRegex.exec(codeStartingAtIndex)
-
-  const firstKeywordMatch = /toMatchInlineSnapshot|toThrowErrorMatchingInlineSnapshot/.exec(
-    codeStartingAtIndex,
-  )
+  const firstKeywordMatch = new RegExp(matcherRegex).exec(codeStartingAtIndex)
 
   if (!startMatch || startMatch.index !== firstKeywordMatch?.index) {
     return replaceObjectSnap(code, s, index, newSnap)

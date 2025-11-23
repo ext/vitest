@@ -179,13 +179,14 @@ export default class SnapshotState {
   private _addSnapshot(
     key: string,
     receivedSerialized: string,
-    options: { rawSnapshot?: RawSnapshotInfo; stack?: ParsedStack; testId: string },
+    options: { rawSnapshot?: RawSnapshotInfo; stack?: ParsedStack; testId: string; matcherName?: string },
   ): void {
     this._dirty = true
     if (options.stack) {
       this._inlineSnapshots.push({
         snapshot: receivedSerialized,
         testId: options.testId,
+        matcherName: options.matcherName,
         ...options.stack,
       })
     }
@@ -267,6 +268,7 @@ export default class SnapshotState {
     isInline,
     error,
     rawSnapshot,
+    matcherName,
   }: SnapshotMatchOptions): SnapshotReturnOptions {
     // this also increments counter for inline snapshots. maybe we shouldn't?
     this._counters.increment(testName)
@@ -395,6 +397,7 @@ export default class SnapshotState {
             stack,
             testId,
             rawSnapshot,
+            matcherName,
           })
         }
         else {

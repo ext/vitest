@@ -32,6 +32,8 @@ export interface SnapshotMatchOptions {
   isInline: boolean
   error?: Error
   rawSnapshot?: RawSnapshotInfo
+  /** optional name of matcher, needed for inline snapshots */
+  matcherName?: string
 }
 
 export interface SnapshotResult {
